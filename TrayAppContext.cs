@@ -175,6 +175,9 @@ namespace FRPTray
 
             if (!ExistsSafe(frpcPath) || !ExistsSafe(configPath))
             {
+                // Clean up any existing temp files before creating new ones
+                FrpFiles.TryDeleteTemp(frpcPath, configPath);
+                
                 try
                 {
                     int[] locals, remotes;
