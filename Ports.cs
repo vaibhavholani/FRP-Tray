@@ -31,19 +31,16 @@ namespace FRPTray
             return list.ToArray();
         }
 
-        public static void GetFromSettings(out int[] locals, out int[] remotes)
+        public static void GetFromSettings(out int localPort, out string subdomain)
         {
-            var lc = Properties.Settings.Default.LocalPort ?? "";
-            var rc = Properties.Settings.Default.RemotePort ?? "";
+            string lc = Properties.Settings.Default.LocalPort ?? "";
+            subdomain = Properties.Settings.Default.ApiKey ?? "";
 
-            locals = ParseCsv(lc);
-            remotes = ParseCsv(rc);
+            if (string.IsNullOrWhiteSpace(lc) || !int.TryParse(lc, out localPort) || localPort < 1 || localPort > 65535)
+                throw new InvalidOperationException("Local port is not configured or invalid.");
 
-            if (locals.Length == 0 || remotes.Length == 0)
-                throw new InvalidOperationException("Ports are not configured.");
-
-            if (locals.Length != remotes.Length)
-                throw new InvalidOperationException("Local/Remote ports count mismatch.");
+            if (string.IsNullOrWhiteSpace(subdomain))
+                throw new InvalidOperationException("Subdomain is not configured.");
         }
     }
 }
