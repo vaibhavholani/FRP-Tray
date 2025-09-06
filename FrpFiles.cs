@@ -11,11 +11,11 @@ namespace FRPTray
         private const string FrpcIvB64 = "JLlT8v+R+wUJH3PvF/D1wQ==";
         private const string FrpcResourceName = "FRPTray.frpc.enc";
 
-        public static void Prepare(out string frpcPath, out string configPath, string server, string serverPort, string token, int[] locals, int[] remotes)
+        public static void Prepare(out string frpcPath, out string configPath, string server, string serverPort, string token, string apiKey, int localPort, string subdomain)
         {
             frpcPath = ExtractFrpc();
             configPath = Path.Combine(Path.GetTempPath(), "frpc_" + Guid.NewGuid().ToString("N") + ".ini");
-            File.WriteAllText(configPath, BuildConfig(server, serverPort, token, locals, remotes));
+            File.WriteAllText(configPath, BuildConfig(server, serverPort, token, apiKey, localPort, subdomain));
         }
 
         public static void TryDeleteTemp(string frpcPath, string configPath)
@@ -48,25 +48,25 @@ namespace FRPTray
             return tempPath;
         }
 
-        private static string BuildConfig(string server, string serverPort, string token, int[] locals, int[] remotes)
+        private static string BuildConfig(string server, string serverPort, string token, string apiKey, int localPort, string subdomain)
         {
             var sb = new StringBuilder();
             sb.AppendLine("[common]");
+            sb.AppendLine("# control channel (FRPS)");
             sb.AppendLine("server_addr = " + server);
             sb.AppendLine("server_port = " + serverPort);
             sb.AppendLine("token = " + token);
             sb.AppendLine();
-
-            for (int i = 0; i < locals.Length; i++)
-            {
-                sb.AppendLine("[frptray-" + (i + 1) + "]");
-                sb.AppendLine("type = tcp");
-                sb.AppendLine("local_ip = 127.0.0.1");
-                sb.AppendLine("local_port = " + locals[i]);
-                sb.AppendLine("remote_port = " + remotes[i]);
-                sb.AppendLine();
-            }
+            sb.AppendLine("# tenant's exposed service (HTTP)");
+            sb.AppendLine("[" + subdomain + "-web]");
+            sb.AppendLine("type = http");
+            sb.AppendLine("local_ip = 127.0.0.1");
+            sb.AppendLine("local_port = " + localPort);
+            sb.AppendLine("subdomain = " + subdomain);
+            sb.AppendLine();
             return sb.ToString();
         }
+
+
     }
 }

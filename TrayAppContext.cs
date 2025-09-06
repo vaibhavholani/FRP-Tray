@@ -180,9 +180,10 @@ namespace FRPTray
                 
                 try
                 {
-                    int[] locals, remotes;
-                    Ports.GetFromSettings(out locals, out remotes);
-                    FrpFiles.Prepare(out frpcPath, out configPath, ServerAddressSetting, ServerPortSetting, TokenSetting, locals, remotes);
+                    int localPort;
+                    string subdomain;
+                    Ports.GetFromSettings(out localPort, out subdomain);
+                    FrpFiles.Prepare(out frpcPath, out configPath, ServerAddressSetting, ServerPortSetting, TokenSetting, ApiKeySetting, localPort, subdomain);
                 }
                 catch (Exception prepEx)
                 {
@@ -244,24 +245,25 @@ namespace FRPTray
 
         private bool ProbeRemotePorts()
         {
-            int[] locals, remotes;
-            try { Ports.GetFromSettings(out locals, out remotes); } catch { return false; }
+            int localPort;
+            string subdomain;
+            try { Ports.GetFromSettings(out localPort, out subdomain); } catch { return false; }
 
-            for (int i = 0; i < remotes.Length; i++)
+            // For subdomain-based tunneling, we probe by trying to connect to the subdomain URL on port 80/443
+            try
             {
-                int rp = remotes[i];
-                try
+                using (var client = new TcpClient())
                 {
-                    using (var client = new TcpClient())
-                    {
-                        var ar = client.BeginConnect(ServerAddressSetting, rp, null, null);
-                        bool ok = ar.AsyncWaitHandle.WaitOne(TimeSpan.FromMilliseconds(800));
-                        if (!ok) return false;
-                        client.EndConnect(ar);
-                    }
+                    string targetHost = subdomain + ".holanitunnel.net";
+                    int targetPort = 80; // Try HTTP first
+                    var ar = client.BeginConnect(targetHost, targetPort, null, null);
+                    bool ok = ar.AsyncWaitHandle.WaitOne(TimeSpan.FromMilliseconds(800));
+                    if (!ok) return false;
+                    client.EndConnect(ar);
                 }
-                catch { return false; }
             }
+            catch { return false; }
+            
             return true;
         }
 
@@ -279,9 +281,10 @@ namespace FRPTray
 
             try
             {
-                int[] locals, remotes;
-                Ports.GetFromSettings(out locals, out remotes);
-                FrpFiles.Prepare(out frpcPath, out configPath, ServerAddressSetting, ServerPortSetting, TokenSetting, locals, remotes);
+                int localPort;
+                string subdomain;
+                Ports.GetFromSettings(out localPort, out subdomain);
+                FrpFiles.Prepare(out frpcPath, out configPath, ServerAddressSetting, ServerPortSetting, TokenSetting, ApiKeySetting, localPort, subdomain);
 
                 statusText = "connecting...";
                 OnUi(() => UpdateStatusUi(false));
@@ -396,12 +399,10 @@ namespace FRPTray
             string mapping;
             try
             {
-                int[] locals, remotes;
-                Ports.GetFromSettings(out locals, out remotes);
-                var mb = new StringBuilder();
-                for (int i = 0; i < locals.Length; i++)
-                    mb.AppendLine("  127.0.0.1:" + locals[i] + " → " + ServerAddressSetting + ":" + remotes[i]);
-                mapping = mb.ToString().TrimEnd();
+                int localPort;
+                string subdomain;
+                Ports.GetFromSettings(out localPort, out subdomain);
+                mapping = "  127.0.0.1:" + localPort + " → " + subdomain + ".holanitunnel.net";
             }
             catch { mapping = "(not configured)"; }
 
@@ -431,8 +432,9 @@ namespace FRPTray
             copyUrlRootItem.Click -= OnCopySingleRootClicked;
             copyUrlRootItem.Tag = null;
 
-            int[] locals, remotes;
-            try { Ports.GetFromSettings(out locals, out remotes); }
+            int localPort;
+            string subdomain;
+            try { Ports.GetFromSettings(out localPort, out subdomain); }
             catch
             {
                 copyUrlRootItem.Text = "Copy public URL";
@@ -440,40 +442,17 @@ namespace FRPTray
                 return;
             }
 
-            if (remotes.Length == 1)
-            {
-                int rp = remotes[0];
-                int lp = locals[0];
-                copyUrlRootItem.Text = "Copy public URL for port " + rp;
-                copyUrlRootItem.Enabled = true;
-                copyUrlRootItem.Tag = new PortPair(lp, rp);
-                copyUrlRootItem.Click += OnCopySingleRootClicked;
-            }
-            else
-            {
-                copyUrlRootItem.Text = "Copy public URLs";
-                copyUrlRootItem.Enabled = true;
-
-                for (int i = 0; i < remotes.Length; i++)
-                {
-                    int rp = remotes[i];
-                    int lp = locals[i];
-                    var item = new ToolStripMenuItem(UrlFormatter.Format(ServerAddressSetting, lp, rp));
-                    item.Tag = new PortPair(lp, rp);
-                    item.Click += (s, e) =>
-                    {
-                        var pair = (PortPair)((ToolStripMenuItem)s).Tag;
-                        CopyUrlToClipboard(UrlFormatter.Format(ServerAddressSetting, pair.Local, pair.Remote));
-                    };
-                    copyUrlRootItem.DropDownItems.Add(item);
-                }
-            }
+            string url = UrlFormatter.Format(subdomain, localPort);
+            copyUrlRootItem.Text = "Copy public URL";
+            copyUrlRootItem.Enabled = true;
+            copyUrlRootItem.Tag = url;
+            copyUrlRootItem.Click += OnCopySingleRootClicked;
         }
 
         private void OnCopySingleRootClicked(object sender, EventArgs e)
         {
-            var pair = (PortPair)((ToolStripMenuItem)sender).Tag;
-            CopyUrlToClipboard(UrlFormatter.Format(ServerAddressSetting, pair.Local, pair.Remote));
+            var url = (string)((ToolStripMenuItem)sender).Tag;
+            CopyUrlToClipboard(url);
         }
 
         private void CopyUrlToClipboard(string url)
@@ -537,7 +516,7 @@ namespace FRPTray
 
         private string BuildConnectedText()
         {
-            try { int[] l, r; Ports.GetFromSettings(out l, out r); return "connected to " + ServerAddressSetting; }
+            try { int localPort; string subdomain; Ports.GetFromSettings(out localPort, out subdomain); return "connected to " + subdomain + ".holanitunnel.net"; }
             catch { return "not connected"; }
         }
 
@@ -608,6 +587,15 @@ namespace FRPTray
             {
                 var s = Properties.Settings.Default.Token;
                 return string.IsNullOrWhiteSpace(s) ? "CHANGE_ME_STRONG_TOKEN" : s.Trim();
+            }
+        }
+
+        private string ApiKeySetting
+        {
+            get
+            {
+                var s = Properties.Settings.Default.ApiKey;
+                return string.IsNullOrWhiteSpace(s) ? "ENTER_YOUR_API_KEY" : s.Trim();
             }
         }
 

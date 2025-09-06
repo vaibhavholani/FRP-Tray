@@ -23,5 +23,8 @@
     <Setting Name="ServerPort" Type="System.String" Scope="User">
       <Value Profile="(Default)">7000</Value>
     </Setting>
+    <Setting Name="ApiKey" Type="System.String" Scope="User">
+      <Value Profile="(Default)">ENTER_YOUR_API_KEY</Value>
+    </Setting>
   </Settings>
 </SettingsFile>

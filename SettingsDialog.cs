@@ -21,14 +21,14 @@ namespace FRPTray
             Text = "Settings";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(Scale(340), Scale(320));
+            ClientSize = new Size(Scale(340), Scale(340));
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
 
-            var lblLocal = new Label { Text = "Local ports (CSV, 1-65535):", AutoSize = true, Location = new Point(Scale(10), Scale(10)) };
+            var lblLocal = new Label { Text = "Local port (1-65535):", AutoSize = true, Location = new Point(Scale(10), Scale(10)) };
             var txtLocal = new TextBox { Location = new Point(Scale(10), Scale(30)), Width = Scale(300), Text = Properties.Settings.Default.LocalPort ?? "" };
 
-            var lblRemote = new Label { Text = "Remote ports (CSV, 1-65535):", AutoSize = true, Location = new Point(Scale(10), Scale(60)) };
-            var txtRemote = new TextBox { Location = new Point(Scale(10), Scale(80)), Width = Scale(300), Text = Properties.Settings.Default.RemotePort ?? "" };
+            var lblSubdomain = new Label { Text = "Subdomain (API Key):", AutoSize = true, Location = new Point(Scale(10), Scale(60)) };
+            var txtSubdomain = new TextBox { Location = new Point(Scale(10), Scale(80)), Width = Scale(300), Text = Properties.Settings.Default.ApiKey ?? "" };
 
             var lblServer = new Label { Text = "Server (IP or host):", AutoSize = true, Location = new Point(Scale(10), Scale(110)) };
             var txtServer = new TextBox { Location = new Point(Scale(10), Scale(130)), Width = Scale(300), Text = Properties.Settings.Default.Server ?? "" };
@@ -42,13 +42,13 @@ namespace FRPTray
             var chkRunStartup = new CheckBox { Text = "Run on Windows startup", AutoSize = true, Location = new Point(Scale(10), Scale(260)), Checked = Properties.Settings.Default.RunOnStartup };
             var chkStartOnRun = new CheckBox { Text = "Start tunnel on run", AutoSize = true, Location = new Point(Scale(10), Scale(283)), Checked = Properties.Settings.Default.StartTunnelOnRun };
 
-            var btnOk = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(Scale(170), Scale(290)), Size = new Size(Scale(75), Scale(23)) };
-            var btnCancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(Scale(250), Scale(290)), Size = new Size(Scale(75), Scale(23)) };
+            var btnOk = new Button { Text = "OK", DialogResult = DialogResult.OK, Location = new Point(Scale(170), Scale(310)), Size = new Size(Scale(75), Scale(23)) };
+            var btnCancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Location = new Point(Scale(250), Scale(310)), Size = new Size(Scale(75), Scale(23)) };
 
             Controls.AddRange(new Control[]
             {
                 lblLocal, txtLocal,
-                lblRemote, txtRemote,
+                lblSubdomain, txtSubdomain,
                 lblServer, txtServer,
                 lblServerPort, txtServerPort,
                 lblToken, txtToken,
@@ -61,14 +61,15 @@ namespace FRPTray
 
             btnOk.Click += (s, e) =>
             {
-                int[] locals, remotes;
+                int localPort;
                 try
                 {
-                    locals = Ports.ParseCsv((txtLocal.Text ?? "").Trim());
-                    remotes = Ports.ParseCsv((txtRemote.Text ?? "").Trim());
-                    if (locals.Length == 0) { MessageBox.Show("Invalid Local ports."); DialogResult = DialogResult.None; return; }
-                    if (remotes.Length == 0) { MessageBox.Show("Invalid Remote ports."); DialogResult = DialogResult.None; return; }
-                    if (locals.Length != remotes.Length) { MessageBox.Show("Local/Remote ports count mismatch."); DialogResult = DialogResult.None; return; }
+                    var localPortText = (txtLocal.Text ?? "").Trim();
+                    if (string.IsNullOrEmpty(localPortText) || !int.TryParse(localPortText, out localPort) || localPort < 1 || localPort > 65535)
+                    {
+                        MessageBox.Show("Local port must be a valid number between 1 and 65535.");
+                        DialogResult = DialogResult.None; return;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -97,11 +98,32 @@ namespace FRPTray
                     DialogResult = DialogResult.None; return;
                 }
 
-                Properties.Settings.Default.LocalPort = (txtLocal.Text ?? "").Trim();
-                Properties.Settings.Default.RemotePort = (txtRemote.Text ?? "").Trim();
+                var newSubdomain = (txtSubdomain.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(newSubdomain))
+                {
+                    MessageBox.Show("Subdomain cannot be empty.");
+                    DialogResult = DialogResult.None; return;
+                }
+
+                if (newSubdomain.Length < 3)
+                {
+                    MessageBox.Show("Subdomain must be at least 3 characters long.");
+                    DialogResult = DialogResult.None; return;
+                }
+
+                // Basic subdomain validation (alphanumeric and hyphens, but not starting/ending with hyphen)
+                if (!System.Text.RegularExpressions.Regex.IsMatch(newSubdomain, @"^[a-zA-Z0-9][a-zA-Z0-9\-]*[a-zA-Z0-9]$"))
+                {
+                    MessageBox.Show("Subdomain must contain only letters, numbers, and hyphens (cannot start or end with hyphen).");
+                    DialogResult = DialogResult.None; return;
+                }
+
+                Properties.Settings.Default.LocalPort = localPort.ToString();
+                Properties.Settings.Default.RemotePort = ""; // No longer used
                 Properties.Settings.Default.Server = newServer;
                 Properties.Settings.Default.ServerPort = newServerPort;
                 Properties.Settings.Default.Token = newToken;
+                Properties.Settings.Default.ApiKey = newSubdomain;
                 Properties.Settings.Default.RunOnStartup = chkRunStartup.Checked;
                 Properties.Settings.Default.StartTunnelOnRun = chkStartOnRun.Checked;
                 Properties.Settings.Default.Save();
