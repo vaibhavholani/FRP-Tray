@@ -81,7 +81,7 @@ namespace FRPTray
         {
             try
             {
-                string tempRoot = Path.GetFullPath(Path.GetTempPath()).TrimEnd('\\');
+                string tempRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "FRP Files", "Custom Build")).TrimEnd('\\');
                 var list = Process.GetProcesses();
 
                 foreach (var p in list)

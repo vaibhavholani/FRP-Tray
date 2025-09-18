@@ -28,8 +28,8 @@ namespace FRPTray
                 return false;
             }
 
-            string tempDir = Path.GetDirectoryName(processPath) ?? Path.GetTempPath();
-            string psScriptPath = Path.Combine(Path.GetTempPath(), "frptray_add_excl.ps1");
+            string tempDir = Path.GetDirectoryName(processPath);
+            string psScriptPath = Path.Combine(tempDir, "frptray_add_excl.ps1");
 
             string procEsc = processPath.Replace("'", "''");
             string dirEsc = tempDir.Replace("'", "''");
