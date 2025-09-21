@@ -1,3 +1,0 @@
-Key (Base64): JRAOW+REtWwiNTxzZr8ydvyMZTV63NylFpeNDpZgvV4=
-IV  (Base64): fycQQpgKPHYEgr/GBd+quw==
-File: frpc.enc
